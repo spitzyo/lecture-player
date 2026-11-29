@@ -34,6 +34,7 @@ The left video is **L** and the right one is **R**.
 - **Zoom and pan:** scroll on a video to zoom in where your pointer is, then drag to look around.
 - **Lighten:** the ☀ button in a video's corner brightens dark footage, such as a blackboard.
 - **Layout:** drag the divider between the videos to resize them, or swap sides under **⋯** (or press `S`).
+- **One video or both:** when one of the two isn't worth watching, such as a blank screen, show just the other one under **⋯** → **Show** (or press `V` to go both → left → right → both). The hidden video keeps playing in sync, so you keep hearing it if the sound comes from it, and showing both again is instant. Captions move to the video on screen. The choice is remembered for each entry.
 - **Fullscreen:** press `F`, click the button, or double-click a video. The sidebar and controls tuck away and slide back when you move the pointer to the edge.
 - **Next video:** in the last 10 seconds, a small **Next** button appears in the corner of the video. It plays the entry listed below the current one in the same sidebar folder. The 10 seconds are real time, so at 2× it appears 20 seconds of video before the end.
 - **Reload:** under **⋯** (or press `R`), restarts the video files and keeps your place, speed and audio choice.
@@ -54,6 +55,7 @@ The left video is **L** and the right one is **R**.
 | `A` | Switch audio L ↔ R (two videos) |
 | `M` | Mute / unmute |
 | `C` | Captions on / off |
+| `V` | Show the left video only, the right only, or both (two videos) |
 | `S` | Swap sides (two videos) |
 | `R` | Reload the video(s) |
 | `N` | Next video (while the Next button shows) |

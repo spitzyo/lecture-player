@@ -247,7 +247,7 @@
     box-shadow:0 16px 40px rgba(22,24,29,.16);padding:6px;display:none;z-index:90}
   .more.open .more-menu{display:block}
   .more.open #moreBtn{background:var(--line-2)}
-  .mi{display:flex;align-items:center;gap:11px;width:100%;border:none;background:none;border-radius:8px;padding:8px 10px;min-height:38px;
+  .mi{display:flex;align-items:center;gap:11px;width:100%;border:none;background:none;border-radius:8px;padding:8px 10px;min-height:46px;
     font-size:13.5px;color:var(--txt);text-align:left;white-space:nowrap}
   button.mi:hover,button.mi:focus-visible{background:var(--line-2);outline:none}
   .mi svg{width:18px;height:18px;fill:none;stroke:var(--muted);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
@@ -256,7 +256,11 @@
   .seg:hover{color:var(--txt)}
   .seg.active{background:#fff;color:var(--txt);box-shadow:0 1px 2px rgba(22,24,29,.14)}
   .seg:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-  .app.muted .seg-group{opacity:.45}
+  .app.muted .mi-audio .seg-group{opacity:.45}
+  /* Show: two small panes, the one(s) on screen filled */
+  .mi .seg svg{width:20px;height:14px;stroke:currentColor;stroke-width:1.5;display:block}
+  .mi .seg svg .on{fill:currentColor}
+  .mi .seg svg .off{opacity:.55}
 
   @media (max-width:900px){
     .controls{grid-template-columns:1fr;justify-items:center;gap:14px}
@@ -355,7 +359,15 @@
 
   /* ============ ONE VIDEO ============ */
   /* a lecture with a single video: it fills the stage, and the second deck and the two-video controls step aside */
-  .app.solo #stageB,.app.solo #divider,.app.solo #swapBtn,.app.solo .mi-audio,.app.solo #thumbWrap .thumb + .thumb{display:none}
+  .app.solo #stageB,.app.solo #divider,.app.solo #swapBtn,.app.solo .mi-audio,.app.solo .mi-view,.app.solo #thumbWrap .thumb + .thumb{display:none}
+
+  /* ============ ONE OF TWO ============ */
+  /* a pair shown as one video (⋯ → Show, or V): the other steps aside but keeps playing in step, out of sight,
+     so showing both again is instant. The divider keeps its place for when both come back. */
+  .app.only-A #stageB,.app.only-B #stageA,
+  .app.only-A #divider,.app.only-B #divider,
+  .app.only-A #swapBtn,.app.only-B #swapBtn,
+  .app.only-A #thumbWrap .thumb + .thumb,.app.only-B #thumbWrap .thumb + .thumb{display:none}
 </style>
 </head>
 <body>
@@ -479,6 +491,13 @@
               <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.4" fill="currentColor" stroke="none"/></svg>
             </button>
             <div class="more-menu" id="moreMenu" role="menu">
+              <div class="mi mi-view"><svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>Show
+                <div class="seg-group">
+                  <button class="seg" data-view="L" title="Left video only" aria-label="Left video only"><svg viewBox="0 0 20 14"><rect class="on" x="1" y="1" width="8" height="12" rx="1.5"/><rect class="off" x="11" y="1" width="8" height="12" rx="1.5"/></svg></button>
+                  <button class="seg active" data-view="both" title="Both videos" aria-label="Both videos"><svg viewBox="0 0 20 14"><rect class="on" x="1" y="1" width="8" height="12" rx="1.5"/><rect class="on" x="11" y="1" width="8" height="12" rx="1.5"/></svg></button>
+                  <button class="seg" data-view="R" title="Right video only" aria-label="Right video only"><svg viewBox="0 0 20 14"><rect class="off" x="1" y="1" width="8" height="12" rx="1.5"/><rect class="on" x="11" y="1" width="8" height="12" rx="1.5"/></svg></button>
+                </div>
+              </div>
               <button class="mi" id="swapBtn" role="menuitem"><svg viewBox="0 0 24 24"><path d="M4 8h16"/><path d="M16 4l4 4-4 4"/><path d="M20 16H4"/><path d="M8 12l-4 4 4 4"/></svg>Swap sides</button>
               <div class="mi mi-audio"><svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>Sound from
                 <div class="seg-group">
@@ -531,6 +550,7 @@
         <section class="help-sec">
           <h3>View</h3>
           <div class="help-row"><kbd>F</kbd><span class="desc">Fullscreen</span></div>
+          <div class="help-row"><kbd>V</kbd><span class="desc">Left only, right only, both (⋯)</span></div>
           <div class="help-row"><kbd>S</kbd><span class="desc">Swap sides (⋯)</span></div>
           <div class="help-row"><kbd>A</kbd><span class="desc">Sound from L / R (⋯)</span></div>
           <div class="help-row"><kbd>M</kbd><span class="desc">Mute / unmute</span></div>
@@ -569,6 +589,7 @@
   const CAP_RE=/\.(srt|vtt)$/i;   // caption files beside the clips, e.g. captions.<lang>.srt
   const DRIFT=0.5, SYNC_MS=2000;
   let playing=false, activeRow=null, audioDeck='A', swapped=false, currentPair=null, audioResolved=false, audioCheckUntil=0, clickTimer=0;
+  let onlyDeck=null;                     // a pair shown as one video: 'A' or 'B' is the one on screen; null: both
 
   /* ---------- sidebar: a drawer that waits off the left edge while you watch ---------- */
   // Open (not .collapsed) it stays until closed: a choice in it, a click on the dimmed videos, ☰, or L.
@@ -607,7 +628,8 @@
   });
 
   /* ---------- what you've watched: kept in this browser only, never in your files ---------- */
-  // watch[entry] = {t: seconds reached, done: finished at least once, at: when}; len[file] = its length in seconds,
+  // watch[entry] = {t: seconds reached, done: finished at least once, at: when, only: the file shown alone, if one is};
+  // len[file] = its length in seconds,
   // so the sidebar shows lengths without reading every file on each visit. An entry is known by its files' names and sizes.
   const WATCH_KEY='lp.watch.v1', LEN_KEY='lp.len.v1';
   const loadJSON=k=>{ try{ const o=JSON.parse(localStorage.getItem(k)||'{}'); return o&&typeof o==='object'?o:{}; }catch(_){ return {}; } };
@@ -911,10 +933,12 @@
     if(two) loadInto(B,stageB,vids[1]); else unloadDeck(B,stageB,pvB);
     syncPreviewSrc();
     pause(); seekTo(0);
+    const w=watch[key], only=two && w && w.only;
+    setView(!only ? null : only===fileKey(vids[0]) ? 'A' : only===fileKey(vids[1]) ? 'B' : null);   // one video or both, as you left it
     setAudio('A');                       // baseline: left
     hideDrawer();
     // started before (and not just at the very end): continue from there, and say so
-    const w=watch[key], at=w && w.t>=RESUME_MIN ? w.t : 0;
+    const at=w && w.t>=RESUME_MIN ? w.t : 0;
     if(at) A.addEventListener('loadedmetadata',()=>{
       if(currentKey!==key || !(at<refDuration()-RESUME_MIN)) return;
       seekTo(at); showResume(at);
@@ -972,7 +996,7 @@
   function leftStage(){return swapped?stageB:stageA;}
   function rightStage(){return swapped?stageA:stageB;}
   applySwap();
-  function swapSides(){swapped=!swapped;applySwap();updateAudioButtons();}
+  function swapSides(){if(onlyDeck)return;swapped=!swapped;applySwap();updateAudioButtons();updateViewButtons();}   // one video on screen: nothing to swap
   document.getElementById('swapBtn').addEventListener('click',swapSides);
 
   /* ---------- zoom & pan (one deck at a time) ---------- */
@@ -1037,6 +1061,7 @@
     [A,B].forEach(v=>{
       const o=zget(v); if(o.s<=1.001) return;
       const r=v.parentElement.getBoundingClientRect();
+      if(!r.width || !r.height) return;   // set aside (one video shown): keep its zoom for when it's back
       if(o.lastW>0 && o.lastH>0){ o.tx*=r.width/o.lastW; o.ty*=r.height/o.lastH; }
       zclamp(v); zapply(v);
     });
@@ -1239,6 +1264,7 @@
     if(!scrubbing || !A.src) return;
     const t=(scrub.value/1000)*refDuration();
     if(!B.src){ drawThumb(pvA,thumbL,t); }                    // one video: one picture (the second frame is hidden)
+    else if(onlyDeck){ drawThumb(onlyDeck==='B'?pvB:pvA,thumbL,t); }   // one of two on screen: just that one
     else {
       const leftPv=swapped?pvB:pvA, rightPv=swapped?pvA:pvB;   // match on-screen sides
       drawThumb(leftPv,thumbL,t);
@@ -1282,7 +1308,7 @@
   function audioSide(){ return audioDeck===leftDeckLetter() ? 'L' : 'R'; }   // where the audio deck currently sits
   function updateAudioButtons(){
     const side=audioSide();
-    document.querySelectorAll('.seg').forEach(s=>s.classList.toggle('active',s.dataset.side===side));
+    document.querySelectorAll('.mi-audio .seg').forEach(s=>s.classList.toggle('active',s.dataset.side===side));
   }
   let allMuted=false;                  // speaker button / M: silence both, remember the chosen side
   function setMuted(m){
@@ -1295,15 +1321,49 @@
   function setAudio(which){            // which = 'A' or 'B' (deck letter)
     audioDeck=which;
     A.muted=allMuted||(which!=='A'); B.muted=allMuted||(which!=='B');
-    const cs=document.getElementById('ccStrip'), host=(which==='B'?stageB:stageA);
-    if(cs.parentElement!==host){ host.appendChild(cs); sizeCaptions(); }   // captions follow the sound
+    placeCaptions();
     updateAudioButtons();
     if(playing) syncTargets(true);     // re-align the now-muted deck to the one you hear
   }
+  // captions follow the sound, unless that video is set aside: then they sit on the one on screen
+  function placeCaptions(){
+    const cs=document.getElementById('ccStrip'), d=onlyDeck||audioDeck, host=(d==='B'?stageB:stageA);
+    if(cs.parentElement!==host){ host.appendChild(cs); sizeCaptions(); }
+  }
   function setAudioBySide(side){ setAudio(side==='L'?leftDeckLetter():rightDeckLetter()); }
-  document.querySelectorAll('.seg').forEach(s=>s.addEventListener('click',()=>{audioResolved=true;if(allMuted)setMuted(false);setAudioBySide(s.dataset.side);}));   // picking L/R while muted unmutes
+  document.querySelectorAll('.mi-audio .seg').forEach(s=>s.addEventListener('click',()=>{audioResolved=true;if(allMuted)setMuted(false);setAudioBySide(s.dataset.side);}));   // picking L/R while muted unmutes
   function toggleAudio(){audioResolved=true;if(allMuted)setMuted(false);setAudio(audioDeck==='A'?'B':'A');}
   setAudio('A');
+
+  /* ---------- show one video of a pair, or both ---------- */
+  // For a pair whose second video is of no use, such as a blank or broken screen. Pick L, R or both under ⋯,
+  // or press V to go both → L → R → both. The video set aside keeps playing in step, out of sight, and the
+  // sound stays where it was (you still hear a hidden video that has the sound). Remembered for each entry,
+  // by the file on screen, so it holds whichever side that file ends up on.
+  function setView(d){
+    onlyDeck=(d==='A'||d==='B') && !isSolo() ? d : null;
+    app.classList.toggle('only-A',onlyDeck==='A'); app.classList.toggle('only-B',onlyDeck==='B');
+    updateViewButtons(); placeCaptions();
+    requestAnimationFrame(()=>{ zRefresh(); fitTime(); });
+    if(playing){   // in case the browser paused the one out of sight: back in step, and playing
+      syncTargets(true);
+      [A,B].forEach(v=>{ if(v.src && v.paused && !v.ended) v.play().catch(()=>{}); });
+    }
+  }
+  function viewSide(){ return !onlyDeck ? 'both' : onlyDeck===leftDeckLetter() ? 'L' : 'R'; }
+  function updateViewButtons(){
+    const s=viewSide();
+    document.querySelectorAll('.mi-view .seg').forEach(b=>{ const on=b.dataset.view===s; b.classList.toggle('active',on); b.setAttribute('aria-pressed',String(on)); });
+  }
+  function rememberView(){
+    if(!currentKey || !currentPair || currentPair.length<2) return;
+    const w=watch[currentKey]||(watch[currentKey]={at:Date.now()});
+    if(onlyDeck) w.only=fileKey(currentPair[onlyDeck==='B'?1:0]); else delete w.only;
+    saveJSON(WATCH_KEY,watch);
+  }
+  function setViewBySide(s){ setView(s==='L'?leftDeckLetter():s==='R'?rightDeckLetter():null); rememberView(); }
+  function cycleView(){ setViewBySide({both:'L',L:'R',R:'both'}[viewSide()]); }
+  document.querySelectorAll('.mi-view .seg').forEach(b=>b.addEventListener('click',()=>setViewBySide(b.dataset.view)));
 
   /* ---------- captions (CC) ---------- */
   // Reads the .srt/.vtt files from the pair's folder and shows the current line in a strip
@@ -1482,7 +1542,7 @@
   setInterval(updateUI,200);
   setInterval(()=>{if(playing&&!scrubbing)syncTargets(false);},SYNC_MS);
 
-  /* ---------- ⋯ menu: swap sides, sound from L or R, reload ---------- */
+  /* ---------- ⋯ menu: show L / both / R, swap sides, sound from L or R, reload ---------- */
   const more=document.getElementById('more'), moreBtn=document.getElementById('moreBtn');
   let moreOpen=false;
   function setMore(open){ moreOpen=open; more.classList.toggle('open',open); moreBtn.setAttribute('aria-expanded',String(open)); }
@@ -1521,8 +1581,9 @@
       case 'ArrowLeft':e.preventDefault();seekTo(masterTime()-10);break;
       case 'ArrowRight':e.preventDefault();seekTo(masterTime()+10);break;
       case 'f':case 'F':toggleFs();break;
-      case 's':case 'S':if(!isSolo())swapSides();break;     // both need two videos
+      case 's':case 'S':if(!isSolo())swapSides();break;     // these need two videos
       case 'a':case 'A':if(!isSolo())toggleAudio();break;
+      case 'v':case 'V':if(!isSolo())cycleView();break;
       case 'm':case 'M':toggleMute();break;
       case 'c':case 'C':toggleCC();break;
       case 'l':case 'L':toggleDrawer();break;
