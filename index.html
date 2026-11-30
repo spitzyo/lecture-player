@@ -1500,11 +1500,10 @@
   document.getElementById('fsBtn').addEventListener('click',toggleFs);
   document.addEventListener('fullscreenchange',onFsChange);
   document.addEventListener('webkitfullscreenchange',onFsChange);
-  // dock reveal: push the cursor to an edge to summon that bar; it stays while you're on it.
-  // The bottom bar also stays while the pointer is up to KEEP_ABOVE px above it, so reaching for the timeline on its
-  // top edge and overshooting a little doesn't drop it; and leaving that zone hides it only after HIDE_MS, so a
-  // pointer that comes straight back keeps it.
-  const EDGE_BOTTOM=32, KEEP_ABOVE=48, HIDE_MS=700;
+  // dock reveal: the bottom bar shows while the pointer is anywhere in the bottom third of the screen (and never less
+  // than the bar plus KEEP_ABOVE px, for a short window), and stays while you're there. Leaving that zone hides it
+  // only after HIDE_MS, so a pointer that comes straight back keeps it. Dragging the timeline or an open ⋯ keeps it too.
+  const KEEP_ABOVE=48, HIDE_MS=700;
   let hideBarTimer=0;
   function dockBottom(show){
     if(show){ clearTimeout(hideBarTimer); hideBarTimer=0; app.classList.add('dock-bottom'); }
@@ -1513,8 +1512,8 @@
   }
   window.addEventListener('mousemove',e=>{
     if(!app.classList.contains('fs-dock'))return;
-    const fromBottom=window.innerHeight-e.clientY, keep=(transportEl.offsetHeight||120)+KEEP_ABOVE;
-    dockBottom(scrubbing || moreOpen || fromBottom<=EDGE_BOTTOM || (app.classList.contains('dock-bottom') && fromBottom<=keep));
+    const fromBottom=window.innerHeight-e.clientY, zone=Math.max(window.innerHeight/3,(transportEl.offsetHeight||120)+KEEP_ABOVE);
+    dockBottom(scrubbing || moreOpen || fromBottom<=zone);
   });
 
   /* ---------- ui + gentle sync ---------- */
