@@ -362,10 +362,13 @@
   .app.solo #stageB,.app.solo #divider,.app.solo #swapBtn,.app.solo .mi-audio,.app.solo .mi-view,.app.solo #thumbWrap .thumb + .thumb{display:none}
 
   /* ============ ONE OF TWO ============ */
-  /* a pair shown as one video (⋯ → Show, or V): the other steps aside but keeps playing in step, out of sight,
-     so showing both again is instant. The divider keeps its place for when both come back. */
-  .app.only-A #stageB,.app.only-B #stageA,
-  .app.only-A #divider,.app.only-B #divider,
+  /* a pair shown as one video (⋯ → Show, or V): the one on screen covers the whole area, and the other stays
+     where it was, full size, underneath. It is never display:none, because Safari won't play a video that isn't
+     rendered, and then the time (and maybe the sound) stops. Covered, it plays exactly as it does side by side,
+     so showing both again is instant. Its own stacking layer (z-index 0) keeps its corner buttons underneath too. */
+  .app.only-A #stageA,.app.only-B #stageB{position:absolute;inset:0;z-index:2}
+  .app.only-A #stageB,.app.only-B #stageA{z-index:0;pointer-events:none}
+  .app.only-A #divider,.app.only-B #divider{pointer-events:none}
   .app.only-A #swapBtn,.app.only-B #swapBtn,
   .app.only-A #thumbWrap .thumb + .thumb,.app.only-B #thumbWrap .thumb + .thumb{display:none}
 </style>
@@ -1061,7 +1064,7 @@
     [A,B].forEach(v=>{
       const o=zget(v); if(o.s<=1.001) return;
       const r=v.parentElement.getBoundingClientRect();
-      if(!r.width || !r.height) return;   // set aside (one video shown): keep its zoom for when it's back
+      if(!r.width || !r.height) return;   // not laid out: keep its zoom as it is
       if(o.lastW>0 && o.lastH>0){ o.tx*=r.width/o.lastW; o.ty*=r.height/o.lastH; }
       zclamp(v); zapply(v);
     });
