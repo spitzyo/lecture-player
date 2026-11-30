@@ -437,6 +437,7 @@
       <!-- next entry in the same folder; shows during the last seconds -->
       <!-- reopening a started video picks up where you left off; this says so, with a way back to the start -->
       <div class="resume-note" id="resumeNote" aria-live="polite"><span id="resumeText"></span><button id="startOverBtn">Start over</button></div>
+      <div class="resume-note" id="soundNote" role="alert"><span>The Mac's sound isn't responding, so the video is stuck. Try Control Center → Sound.</span><button id="playMutedBtn">Play muted</button></div>
       <div class="scrim" id="scrim"></div>
       <button class="next-btn" id="nextBtn" aria-label="Next video">
         <svg viewBox="0 0 24 24"><polyline points="4 7 9 12 4 17"/><polyline points="11 7 16 12 11 17"/><line x1="20" y1="6.5" x2="20" y2="17.5"/></svg>
@@ -1211,6 +1212,26 @@
     e.stopPropagation(); hideResume(); seekTo(0);
     if(currentKey && watch[currentKey]){ watch[currentKey].t=0; saveJSON(WATCH_KEY,watch); if(currentRow) paintEntry(currentRow); }
   });
+
+  /* ---------- sound output not responding: say so ---------- */
+  // When the Mac's sound output hangs (often a Bluetooth headphone coming or going), the browser keeps the video
+  // with the sound "playing", ready and not seeking, but its time stops. The muted one runs on and is pulled back
+  // to it every SYNC_MS, so everything looks frozen. A page can't fix the sound output, but after STUCK_S seconds
+  // of that, a note says what's going on, with a button to play muted (the muted video plays fine). It leaves as
+  // soon as the time moves again, or on pause or mute.
+  const STUCK_S=3, soundNote=document.getElementById('soundNote');
+  let stuckAt=-1, stuckFor=0;
+  function showSoundNote(){ if(!soundNote.classList.contains('show')){ hideResume(); soundNote.classList.add('show'); } }
+  function hideSoundNote(){ soundNote.classList.remove('show'); }
+  setInterval(()=>{
+    const av=audible();
+    if(!(playing && !scrubbing && av.src && !av.paused && !av.seeking && !av.ended && !av.muted && av.readyState>=3)){
+      stuckFor=0; stuckAt=-1; hideSoundNote(); return;
+    }
+    if(av.currentTime===stuckAt){ if(++stuckFor>=STUCK_S) showSoundNote(); }
+    else { stuckAt=av.currentTime; stuckFor=0; hideSoundNote(); }
+  },1000);
+  document.getElementById('playMutedBtn').addEventListener('click',e=>{ e.stopPropagation(); hideSoundNote(); setMuted(true); });
 
   let scrubbing=false;
   function setScrubbing(on){ scrubbing=on; transportEl.classList.toggle('scrubbing',on); }   // keeps the full timeline open while dragging, even off the bar
