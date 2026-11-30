@@ -31,7 +31,7 @@ The left video is **L** and the right one is **R**.
 - **Captions:** if a video's folder also holds an `.srt` or `.vtt` caption file, a **CC** button appears. Captions show at the bottom of the video you're listening to, and right-to-left languages like Hebrew display correctly. Automatic captions that repeat each line on the next one show each line only once.
 - **Fine speed control:** from 0.1× to 3× (2× in Safari), with voices kept at their natural pitch. Use the 1×, 1.5× and 2× buttons or the number keys, or click the speed value and use the arrow keys for 0.05× steps.
 - **Timeline previews:** while dragging the timeline, hold still for a moment to see both videos at that point.
-- **Zoom and pan:** scroll on a video to zoom in where your pointer is, then drag to look around.
+- **Zoom and pan:** pinch or scroll on a video to zoom in where your pointer is, then drag to look around. A click still plays or pauses while zoomed in.
 - **Lighten:** the ☀ button in a video's corner brightens dark footage, such as a blackboard.
 - **Layout:** drag the divider between the videos to resize them, or swap sides under **⋯** (or press `S`).
 - **One video or both:** when one of the two isn't worth watching, such as a blank screen, show just the other one under **⋯** → **Show** (or press `V` to go both → left → right → both). The hidden video keeps playing in sync, so you keep hearing it if the sound comes from it, and showing both again is instant. Captions move to the video on screen. The choice is remembered for each entry.
@@ -64,7 +64,7 @@ The left video is **L** and the right one is **R**.
 | `L` | Show / hide the sidebar |
 | `?` | Show all shortcuts |
 
-**Mouse:** click a video to play or pause, and double-click it for fullscreen. Scroll on a video to zoom in where your pointer is, and drag to pan. While zoomed in, a double-click resets the zoom instead of going fullscreen. Click or drag the timeline to jump. The **15m** button skips 15 minutes ahead.
+**Mouse:** click a video to play or pause, and double-click it for fullscreen. Pinch or scroll on a video to zoom in where your pointer is, and drag to pan. While zoomed in, a double-click resets the zoom instead of going fullscreen. Click or drag the timeline to jump. The **15m** button skips 15 minutes ahead.
 
 ## Privacy
 

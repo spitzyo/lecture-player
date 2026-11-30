@@ -566,8 +566,8 @@
           <h3>Mouse</h3>
           <div class="help-row"><span class="gesture">Click video</span><span class="desc">Play / pause</span></div>
           <div class="help-row"><span class="gesture">Double-click video</span><span class="desc">Fullscreen</span></div>
-          <div class="help-row"><span class="gesture">Scroll on video</span><span class="desc">Zoom in / out</span></div>
-          <div class="help-row"><span class="gesture">Drag when zoomed</span><span class="desc">Pan around</span></div>
+          <div class="help-row"><span class="gesture">Pinch or scroll on video</span><span class="desc">Zoom in / out</span></div>
+          <div class="help-row"><span class="gesture">Hold and drag when zoomed</span><span class="desc">Pan around</span></div>
           <div class="help-row"><span class="gesture">Double-click when zoomed</span><span class="desc">Reset zoom</span></div>
           <div class="help-row"><span class="gesture">Corner sun ☀</span><span class="desc">Lighten that deck</span></div>
           <div class="help-row"><span class="gesture">Drag divider</span><span class="desc">Resize decks</span></div>
@@ -1005,6 +1005,7 @@
 
   /* ---------- zoom & pan (one deck at a time) ---------- */
   const ZMAX=6;
+  const ZOOM_PER_PX=0.0012, PINCH_PER_PX=0.006, PINCH_GAIN=0.6, WHEEL_MAX=150, PAN_START=4, PRESS_MAX_MS=350;
   const zst=new Map();
   let zActive=null;
   function zget(v){let o=zst.get(v);if(!o){o={s:1,tx:0,ty:0,lt:0,lastW:0,lastH:0,badge:null};zst.set(v,o);}return o;}
@@ -1035,26 +1036,44 @@
     badge.innerHTML='<span class="zpct">100%</span><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>';
     badge.addEventListener('click',e=>{e.stopPropagation();zreset(v);});
     st.appendChild(badge); o.badge=badge;
+    // Zoom follows how far you scroll or pinch, not how many events arrive (a trackpad sends dozens per gesture).
+    // A scroll or wheel zooms by ZOOM_PER_PX for each pixel; a pinch follows the fingers at PINCH_GAIN of their
+    // spread. Chrome and Firefox send a pinch as a wheel with ctrlKey; Safari sends gesture events with a scale.
+    let gesturing=false, gScale=1;
     st.addEventListener('wheel',e=>{
       if(!st.classList.contains('loaded')||e.target.closest('.bright'))return;
       e.preventDefault();
-      zoomAt(v,e.clientX,e.clientY, e.deltaY<0?1.12:1/1.12);
+      if(gesturing) return;                               // Safari: the pinch comes as gesture events
+      const px=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?st.clientHeight:1);
+      const d=Math.max(-WHEEL_MAX,Math.min(WHEEL_MAX,px));
+      zoomAt(v,e.clientX,e.clientY, Math.exp(-d*(e.ctrlKey?PINCH_PER_PX:ZOOM_PER_PX)));
     },{passive:false});
-    let drag=false,sx=0,sy=0,moved=0;
+    st.addEventListener('gesturestart',e=>{ e.preventDefault(); if(!st.classList.contains('loaded'))return; gesturing=true; gScale=e.scale||1; });
+    st.addEventListener('gesturechange',e=>{
+      e.preventDefault(); if(!gesturing||!e.scale)return;
+      zoomAt(v,e.clientX,e.clientY, Math.pow(e.scale/gScale,PINCH_GAIN)); gScale=e.scale;
+    });
+    st.addEventListener('gestureend',e=>{ e.preventDefault(); gesturing=false; });
+    // Pan: press, then move past PAN_START px. Only then is the pointer captured, so a plain click (or a
+    // double-click) still reaches the video and plays / pauses as usual.
+    let down=false,drag=false,sx=0,sy=0,x0=0,y0=0,pid=0;
     st.addEventListener('pointerdown',e=>{
+      if(e.button===0) v._downAt=performance.now();     // zoomed: a press held past PRESS_MAX_MS isn't a click
       if(e.button!==0||zget(v).s<=1.001)return;        // only pan when zoomed in
       if(e.target.closest('.bright')||e.target.closest('.zbadge'))return;
-      drag=true;moved=0;sx=e.clientX;sy=e.clientY;
-      try{st.setPointerCapture(e.pointerId);}catch(_){}
-      st.classList.add('panning');
+      down=true;drag=false;x0=sx=e.clientX;y0=sy=e.clientY;pid=e.pointerId;
     });
     st.addEventListener('pointermove',e=>{
-      if(!drag)return;
+      if(!down)return;
+      if(!(e.buttons&1)){endDrag();return;}             // let go outside before it became a drag
+      if(!drag){
+        if(Math.abs(e.clientX-x0)+Math.abs(e.clientY-y0)<=PAN_START)return;   // still a click
+        drag=true; try{st.setPointerCapture(pid);}catch(_){} st.classList.add('panning');
+      }
       const dx=e.clientX-sx,dy=e.clientY-sy;sx=e.clientX;sy=e.clientY;
-      moved+=Math.abs(dx)+Math.abs(dy);
       const o2=zget(v);o2.tx+=dx;o2.ty+=dy;zclamp(v);zapply(v);
     });
-    function endDrag(){if(!drag)return;drag=false;st.classList.remove('panning');if(moved>4)v._sc=true;}
+    function endDrag(){ if(!down)return; down=false; if(drag){ drag=false; st.classList.remove('panning'); v._panEnd=performance.now(); } }
     st.addEventListener('pointerup',endDrag);
     st.addEventListener('pointercancel',endDrag);
     st.addEventListener('dblclick',e=>{if(zget(v).s>1.001){e.preventDefault();zreset(v);}});
@@ -1155,7 +1174,8 @@
   let beforeClick=null;
   [A,B].forEach(v=>{
     v.addEventListener('click',e=>{
-      if(v._sc){v._sc=false;return;}                // the end of a pan, not a click
+      if(v._panEnd && performance.now()-v._panEnd<300) return;   // the end of a pan, not a click
+      if(zget(v).s>1.001 && v._downAt && performance.now()-v._downAt>PRESS_MAX_MS) return;   // zoomed: press and hold is for panning
       if(e.detail>1) return;                        // second click of a double-click: dblclick handles it
       beforeClick={playing, t:masterTime()};
       if(playing) pause(); else { clearTimeout(clickTimer); clickTimer=setTimeout(play,CLICK_WAIT); }
