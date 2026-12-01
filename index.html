@@ -125,6 +125,20 @@
     transform:translateY(100%);transition:transform .45s cubic-bezier(.22,.61,.36,1);box-shadow:0 -6px 20px rgba(0,0,0,.18)}
   .app.fs-dock.dock-bottom .transport{transform:translateY(0)}
   .app.fs-dock.idle,.app.fs-dock.idle *{cursor:none !important}   /* fullscreen, idle: the pointer hides with the bar */
+
+  /* ============ TITLE LINE ============ */
+  /* a thin frosted line with the course, lecture and date. In a window it slides in when the pointer touches the very
+     top edge (.show) and leaves when the pointer leaves it; in fullscreen it comes and goes with the bottom bar.
+     Under the sidebar (z 150, 120 in fullscreen), over the videos. */
+  .title-line{position:fixed;left:0;right:0;top:0;height:30px;z-index:110;box-sizing:border-box;padding:0 60px;
+    display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;white-space:nowrap;overflow:hidden;
+    background:rgba(255,255,255,.72);-webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3);
+    border-bottom:1px solid rgba(22,24,29,.08);
+    transform:translateY(-100%);opacity:0;pointer-events:none;transition:transform .18s ease,opacity .18s ease}
+  .app.has-title .title-line.show,.app.fs-dock.dock-bottom.has-title .title-line{transform:none;opacity:1;pointer-events:auto}
+  .tl-course,.tl-date{color:#3F4450}
+  .tl-sep{color:var(--muted)}
+  .tl-title{font-weight:600;color:var(--txt);overflow:hidden;text-overflow:ellipsis;min-width:0}
   .app.fs-dock:not(.dock-bottom) .scrub-row{visibility:hidden;transition:visibility 0s linear .45s}   /* fullscreen: the line leaves with the bar, once it has slid away */
 
   .stages{flex:1;display:flex;min-height:0;background:var(--stage);position:relative}
@@ -376,6 +390,8 @@
 </head>
 <body>
 <div class="app" id="app">
+  <!-- ============ TITLE LINE ============ -->
+  <div class="title-line" id="titleLine"><span class="tl-course" id="tlCourse"></span><span class="tl-sep" id="tlSep1" aria-hidden="true">/</span><bdi class="tl-title" id="tlTitle"></bdi><span class="tl-sep" id="tlSep2" aria-hidden="true">·</span><span class="tl-date" id="tlDate"></span></div>
   <!-- ============ SIDEBAR ============ -->
   <button class="drawer-tab" id="drawerTab" aria-label="Show library" title="Library (L)"><svg viewBox="0 0 24 24"><line x1="5" y1="7" x2="19" y2="7"/><line x1="5" y1="12" x2="19" y2="12"/><line x1="5" y1="17" x2="19" y2="17"/></svg></button>
   <aside class="sidebar">
@@ -573,6 +589,7 @@
           <div class="help-row"><span class="gesture">Corner sun ☀</span><span class="desc">Lighten that deck</span></div>
           <div class="help-row"><span class="gesture">Drag divider</span><span class="desc">Resize decks</span></div>
           <div class="help-row"><span class="gesture">Click timeline</span><span class="desc">Jump there</span></div>
+          <div class="help-row"><span class="gesture">Top edge of the page</span><span class="desc">Course and title</span></div>
         </section>
       </div>
       <div class="help-foot"><kbd>?</kbd> or <kbd>Esc</kbd> to close</div>
@@ -923,12 +940,41 @@
   })();
 
   function isSolo(){ return app.classList.contains('solo'); }
+  /* ---------- title line: course / lecture · date ---------- */
+  // From the entry's row: its group's name (the course folder), its number and title, and its date, as the sidebar
+  // shows them. Videos opened with "Load videos" have no row: their file names. In a window the line slides in when
+  // the pointer touches the top TITLE_EDGE px and leaves when the pointer goes below it or out of the page; in
+  // fullscreen CSS ties it to the bottom bar (.dock-bottom), and the pointer on it holds the bar (holdBar).
+  const titleLine=document.getElementById('titleLine'), TITLE_EDGE=12;
+  function setTitle(row,vids){
+    let course='', title='', date='';
+    if(row && row._info){
+      const g=row.parentElement && row.parentElement.closest('.grp-node'), nm=g && g.querySelector(':scope > .row .nm');
+      course=nm ? nm.textContent : '';
+      title=(row._info.num ? row._info.num+' ' : '')+row._info.title;
+      date=row._info.date ? fmtDate(row._info.date) : '';
+    } else if(vids && vids.length) title=vids.map(f=>baseName(f.name)).join(' + ');
+    document.getElementById('tlCourse').textContent=course;
+    document.getElementById('tlTitle').textContent=title;
+    document.getElementById('tlDate').textContent=date;
+    document.getElementById('tlCourse').hidden=document.getElementById('tlSep1').hidden=!course;
+    document.getElementById('tlDate').hidden=document.getElementById('tlSep2').hidden=!date;
+    app.classList.toggle('has-title',!!title);
+  }
+  window.addEventListener('mousemove',e=>{
+    if(app.classList.contains('fs-dock')) return;
+    if(e.clientY<=TITLE_EDGE) titleLine.classList.add('show');
+    else if(e.clientY>titleLine.offsetHeight) titleLine.classList.remove('show');
+  });
+  document.documentElement.addEventListener('mouseleave',()=>titleLine.classList.remove('show'));
+
   let currentKey=null, currentRow=null;
   function loadPair(vids,subs,row){        // one video plays alone in the left deck; two play side by side
     recordProgress();                    // how far you got in the one you're leaving
     hideResume();
     setActive(row);
     const key=currentKey=entryKey(vids); currentRow=row||null;
+    setTitle(row,vids);
     const two=vids.length>1;
     currentPair=two?[vids[0],vids[1]]:[vids[0]];
     app.classList.toggle('solo',!two); requestAnimationFrame(fitTime);   // one video: fewer buttons, more room for the time
@@ -1512,6 +1558,7 @@
       app.classList.add('fs-dock');
       app.style.setProperty('--barh',(transportEl.offsetHeight||157)+'px');   // captions lift by exactly the bar's height
       lastActive=performance.now(); tickBar();   // the bar shows for IDLE_MS on the way in
+      titleLine.classList.remove('show');        // from here on the title line follows the bar
     } else {
       app.classList.remove('fs-dock','dock-bottom','idle');
       if(wasCollapsed) hideDrawer(); else showDrawer();
@@ -1525,10 +1572,10 @@
   // IDLE_MS without movement it slides away, with the pointer hidden too (.idle). Some things hold it up, and the
   // IDLE_MS count starts once they end: paused, the pointer on the bar, dragging the timeline, ⋯ open, the sidebar out.
   const IDLE_MS=1000;
-  let lastActive=0, overBar=false;
+  let lastActive=0, overBar=false, overTitle=false;
   function fsOn(){ return app.classList.contains('fs-dock'); }
   function holdBar(){
-    return !playing || overBar || scrubbing || moreOpen || !app.classList.contains('collapsed') || app.classList.contains('peek');
+    return !playing || overBar || overTitle || scrubbing || moreOpen || !app.classList.contains('collapsed') || app.classList.contains('peek');
   }
   function tickBar(){
     if(!fsOn()) return;
@@ -1542,6 +1589,7 @@
   window.addEventListener('mousemove',e=>{
     if(!fsOn())return;
     overBar = e.clientY >= window.innerHeight-(transportEl.offsetHeight||120)-20;   // the bar, and the timeline's grab band
+    overTitle = app.classList.contains('has-title') && e.clientY <= titleLine.offsetHeight;   // reading the title line
     lastActive=performance.now(); tickBar();
   });
 
