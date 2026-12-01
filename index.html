@@ -945,7 +945,7 @@
   // shows them. Videos opened with "Load videos" have no row: their file names. In a window the line slides in when
   // the pointer touches the top TITLE_EDGE px and leaves when the pointer goes below it or out of the page; in
   // fullscreen CSS ties it to the bottom bar (.dock-bottom), and the pointer on it holds the bar (holdBar).
-  const titleLine=document.getElementById('titleLine'), TITLE_EDGE=12;
+  const titleLine=document.getElementById('titleLine'), TITLE_EDGE=6;
   function setTitle(row,vids){
     let course='', title='', date='';
     if(row && row._info){
