@@ -124,6 +124,7 @@
   .app.fs-dock .transport{position:fixed;left:0;right:0;bottom:0;z-index:120;background:var(--bg);
     transform:translateY(100%);transition:transform .45s cubic-bezier(.22,.61,.36,1);box-shadow:0 -6px 20px rgba(0,0,0,.18)}
   .app.fs-dock.dock-bottom .transport{transform:translateY(0)}
+  .app.fs-dock.idle,.app.fs-dock.idle *{cursor:none !important}   /* fullscreen, idle: the pointer hides with the bar */
   .app.fs-dock:not(.dock-bottom) .scrub-row{visibility:hidden;transition:visibility 0s linear .45s}   /* fullscreen: the line leaves with the bar, once it has slid away */
 
   .stages{flex:1;display:flex;min-height:0;background:var(--stage);position:relative}
@@ -1510,9 +1511,9 @@
       hideDrawer();                          // it comes in from the left edge, as in the window
       app.classList.add('fs-dock');
       app.style.setProperty('--barh',(transportEl.offsetHeight||157)+'px');   // captions lift by exactly the bar's height
+      lastActive=performance.now(); tickBar();   // the bar shows for IDLE_MS on the way in
     } else {
-      clearTimeout(hideBarTimer); hideBarTimer=0;
-      app.classList.remove('fs-dock','dock-bottom');
+      app.classList.remove('fs-dock','dock-bottom','idle');
       if(wasCollapsed) hideDrawer(); else showDrawer();
     }
     requestAnimationFrame(zRefresh);
@@ -1520,20 +1521,28 @@
   document.getElementById('fsBtn').addEventListener('click',toggleFs);
   document.addEventListener('fullscreenchange',onFsChange);
   document.addEventListener('webkitfullscreenchange',onFsChange);
-  // dock reveal: the bottom bar shows while the pointer is anywhere in the bottom third of the screen (and never less
-  // than the bar plus KEEP_ABOVE px, for a short window), and stays while you're there. Leaving that zone hides it
-  // only after HIDE_MS, so a pointer that comes straight back keeps it. Dragging the timeline or an open ⋯ keeps it too.
-  const KEEP_ABOVE=48, HIDE_MS=700;
-  let hideBarTimer=0;
-  function dockBottom(show){
-    if(show){ clearTimeout(hideBarTimer); hideBarTimer=0; app.classList.add('dock-bottom'); }
-    else if(app.classList.contains('dock-bottom') && !hideBarTimer)
-      hideBarTimer=setTimeout(()=>{ hideBarTimer=0; if(!scrubbing && !moreOpen) app.classList.remove('dock-bottom'); },HIDE_MS);
+  // dock reveal, the way video sites do it: in fullscreen any mouse movement brings the bottom bar up, and after
+  // IDLE_MS without movement it slides away, with the pointer hidden too (.idle). Some things hold it up, and the
+  // IDLE_MS count starts once they end: paused, the pointer on the bar, dragging the timeline, ⋯ open, the sidebar out.
+  const IDLE_MS=1000;
+  let lastActive=0, overBar=false;
+  function fsOn(){ return app.classList.contains('fs-dock'); }
+  function holdBar(){
+    return !playing || overBar || scrubbing || moreOpen || !app.classList.contains('collapsed') || app.classList.contains('peek');
   }
+  function tickBar(){
+    if(!fsOn()) return;
+    const now=performance.now();
+    if(holdBar()) lastActive=now;
+    const idle=now-lastActive>IDLE_MS;
+    app.classList.toggle('dock-bottom',!idle);
+    app.classList.toggle('idle',idle);
+  }
+  setInterval(tickBar,250);
   window.addEventListener('mousemove',e=>{
-    if(!app.classList.contains('fs-dock'))return;
-    const fromBottom=window.innerHeight-e.clientY, zone=Math.max(window.innerHeight/3,(transportEl.offsetHeight||120)+KEEP_ABOVE);
-    dockBottom(scrubbing || moreOpen || fromBottom<=zone);
+    if(!fsOn())return;
+    overBar = e.clientY >= window.innerHeight-(transportEl.offsetHeight||120)-20;   // the bar, and the timeline's grab band
+    lastActive=performance.now(); tickBar();
   });
 
   /* ---------- ui + gentle sync ---------- */
