@@ -1642,41 +1642,6 @@
   setInterval(updateUI,200);
   setInterval(()=>{if(playing&&!scrubbing)syncTargets(false);},SYNC_MS);
 
-  /* ---------- back from another tab: redraw the muted video ---------- */
-  // While its tab is hidden, Safari pauses a video that makes no sound and frees every video's picture; on the
-  // way back it restarts the video and builds it a new picture. The muted video then plays on, in step, but black.
-  // A jump doesn't bring it back; a change of speed does. So it plays a hair slower (-0.01×) for TABBACK_NUDGE_MS,
-  // then at the chosen speed again: too little to see, and the sync keeps it in step. Done once the new picture
-  // exists (its frame count, from getVideoPlaybackQuality, starts over), and once more TABBACK_LAST_MS after the
-  // return, in case that sign never shows. The video you hear is never touched (only when everything is muted).
-  // Paused, the new pictures show by themselves.
-  const TABBACK_POLL_MS=250, TABBACK_LAST_MS=5000, TABBACK_NUDGE_MS=250;
-  let tabBackTimer=0;
-  function shownFrames(v){ try{ const m=v.getVideoPlaybackQuality && v.getVideoPlaybackQuality(); return m ? m.totalVideoFrames : -1; }catch(_){ return -1; } }
-  function anyMutedLoaded(){ return [A,B].some(v=>v.src && v.muted); }
-  function redrawMuted(){
-    [A,B].forEach(v=>{
-      if(!v.src || !v.muted || v.paused) return;
-      const r=v.playbackRate, nudged=Math.round((r>0.2 ? r-0.01 : r+0.01)*100)/100;
-      v.playbackRate=nudged;
-      setTimeout(()=>{ if(v.playbackRate===nudged) v.playbackRate=+speed.value||r; },TABBACK_NUDGE_MS);   // unless the speed was changed meanwhile
-    });
-  }
-  document.addEventListener('visibilitychange',()=>{
-    clearInterval(tabBackTimer); tabBackTimer=0;
-    if(document.hidden || !playing || !anyMutedLoaded()) return;
-    const watched=()=>bothLoaded() ? silent() : audible(), since=performance.now();
-    let prev=shownFrames(watched()), restarted=false, redrawn=false;
-    tabBackTimer=setInterval(()=>{
-      if(document.hidden || !playing || !anyLoaded()){ clearInterval(tabBackTimer); tabBackTimer=0; return; }
-      const n=shownFrames(watched());
-      if(n>=0 && n<prev) restarted=true;                 // the count started over: a new picture
-      prev=n;
-      if(restarted && n>0 && !redrawn){ redrawn=true; redrawMuted(); }   // and frames reach it: nudge now
-      if(performance.now()-since>=TABBACK_LAST_MS){ clearInterval(tabBackTimer); tabBackTimer=0; redrawMuted(); }
-    },TABBACK_POLL_MS);
-  });
-
   /* ---------- ⋯ menu: show L / both / R, swap sides, sound from L or R, reload ---------- */
   const more=document.getElementById('more'), moreBtn=document.getElementById('moreBtn');
   let moreOpen=false;
