@@ -1,6 +1,6 @@
 {
-  "name": "Lecture Player (test)",
-  "short_name": "LP test",
+  "name": "Lecture Player",
+  "short_name": "Lecture Player",
   "id": "./",
   "start_url": "./",
   "scope": "./",

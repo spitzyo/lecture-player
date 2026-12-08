@@ -16,7 +16,7 @@ Any two recordings of the same moment:
 
 ## Get started
 
-1. Open the link above, or download `index.html` and double-click it. It works offline.
+1. Open the link above, or download `index.html` and double-click it. Both work offline: after one visit, the online page opens without internet too.
 2. Load your videos in one of two ways:
    - **Load videos:** pick one video, or ⌘-click (Ctrl-click on Windows) two, plus a caption file if you have one.
    - **Open library folder:** pick a folder. Every sub-folder that holds one or two videos becomes an entry: one video plays alone, two play side by side. A folder of entries becomes a group you can open and close, and a folder of folders becomes a small heading. Click an entry to play it.
@@ -42,6 +42,7 @@ The left video is **L** and the right one is **R**.
 - **Library sidebar:** stays out of the way while you watch. Move the pointer to the left edge of the window (a small tab shows as you near it), or press `L`, and it slides in over the videos without resizing them. A name like `12345 2026-11-10 Lesson 2` shows as "Lesson 2", with "Tue 10 Nov" and its length under it, and a numbered name like `01 - Unit 8.1: Overview` shows as "8.1 Overview".
 - **Progress and resume:** a ✓ marks what you've watched, a red line shows how far you got, and each group counts its watched entries. Reopening a video continues where you stopped, with a **Start over** button for a few seconds. Reaching the last few minutes or seconds counts as watched.
 - **Stuck sound output:** if the computer's sound output stops responding (often a Bluetooth headphone connecting or disconnecting), the video with the sound can't move, and everything looks frozen. After 3 seconds of that, a note says so, with a **Play muted** button. Fixing the sound output (or restarting the browser) brings the sound back.
+- **Use it as an app:** in Safari on a Mac, choose **Share → Add to Dock** (or **File → Add to Dock**) and it opens from the Dock in its own window, even without internet. Chrome and Edge offer the same through the install icon in the address bar. On your first visit, a small bubble in the top-right corner shows where to click.
 - **Long names:** hover a clip or folder name that's cut off to see it in full. The name also slides sideways so you can read it in place.
 
 ## Controls
@@ -69,7 +70,7 @@ The left video is **L** and the right one is **R**.
 
 ## Privacy
 
-Your videos never leave your computer. The player is a single page with no accounts, no tracking and no server. Once it has loaded, it makes no network requests at all. What you've watched is saved in your browser's own storage on this computer, never in your files.
+Your videos never leave your computer. The player is a single page with no accounts, no tracking and no server. Once it has loaded, it makes no network requests at all. The browser keeps a copy of the page itself (never your videos) so it opens without internet, and checks the site for a newer version when you're online. What you've watched is saved in your browser's own storage on this computer, never in your files.
 
 ## Limits
 
@@ -77,7 +78,7 @@ Your videos never leave your computer. The player is a single page with no accou
 - **One or two videos at a time.**
 - **Both videos need to start at the same moment.** There's no setting yet to shift one of them in time.
 - **You pick the folder again each visit,** because browsers don't let a web page keep access to your files.
-- **Progress stays with one browser and one address:** the online page and a copy saved on your computer each keep their own, and clearing the browser's site data clears it.
+- **Progress stays with one browser and one address:** the online page, a copy saved on your computer and the app in the Dock each keep their own, and clearing the browser's site data clears it.
 - **Automatic audio pick works best in Safari.** Other browsers may not report which video has sound, but the L / R buttons always work.
 - **Safari tops out at 2×.** Above that speed, Safari shows only an occasional frame while the sound keeps going, so the player stops at 2× there. Other browsers go up to 3×.
 - **File types:** MP4 (H.264) and MOV play in every browser. Some MKV files or unusual formats may not play, which is a browser limit.
@@ -85,7 +86,7 @@ Your videos never leave your computer. The player is a single page with no accou
 
 ## Why it's built this way
 
-One small file with no dependencies behaves the same everywhere and never talks to a server. A few conveniences, like remembering your folder or detecting audio in every browser, were given up on purpose to keep it that way.
+One small file with no dependencies behaves the same everywhere and never talks to a server. The online version adds a tiny `sw.js` that keeps a copy of the page for offline use, plus an app icon. A few conveniences, like remembering your folder or detecting audio in every browser, were given up on purpose to keep it that way.
 
 ## License
 

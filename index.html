@@ -11,6 +11,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Lecture Player</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
 <style>
   :root{
     --bg:#FFFFFF; --sidebar:#FBFBFC; --stage:#F1F1F3;
@@ -386,6 +388,23 @@
   .app.only-A #divider,.app.only-B #divider{pointer-events:none}
   .app.only-A #swapBtn,.app.only-B #swapBtn,
   .app.only-A #thumbWrap .thumb + .thumb,.app.only-B #thumbWrap .thumb + .thumb{display:none}
+
+  /* first visit: a bubble in the top-right corner, its tail pointing up at where the browser adds the page as an app */
+  .dock-tip{position:fixed;top:12px;right:12px;z-index:145;width:360px;box-sizing:border-box;display:flex;gap:12px;align-items:flex-start;
+    padding:14px 40px 14px 14px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 16px 40px rgba(22,24,29,.16)}
+  .dock-tip[hidden]{display:none}
+  .dock-tip::before{content:"";position:absolute;top:-8px;right:83px;width:14px;height:14px;background:#fff;
+    border-left:1px solid var(--line);border-top:1px solid var(--line);transform:rotate(45deg)}   /* under Safari's Share button */
+  .dock-tip.chromium::before{right:121px}                                                          /* under the install icon at the address bar's end */
+  .dock-tip img{width:40px;height:40px;border-radius:9px;border:1px solid var(--line);flex-shrink:0}
+  .dt-title{font-size:14px;font-weight:600;line-height:1.35;color:var(--txt)}
+  .dt-body{margin-top:3px;font-size:13px;line-height:1.45;color:var(--muted)}
+  .dt-body b{color:var(--txt);font-weight:600}
+  .dock-tip .for-chromium,.dock-tip.chromium .for-safari{display:none}
+  .dock-tip.chromium .for-chromium{display:block}
+  .dt-x{position:absolute;top:8px;right:8px;width:28px;height:28px;padding:0;border:none;border-radius:7px;background:transparent;color:var(--muted-2);
+    display:flex;align-items:center;justify-content:center}
+  .dt-x:hover{background:var(--stage);color:var(--muted)}
 </style>
 </head>
 <body>
@@ -545,6 +564,20 @@
     <video id="pvA" muted playsinline preload="auto"></video>
     <video id="pvB" muted playsinline preload="auto"></video>
   </main>
+
+  <!-- ============ FIRST VISIT: ADD TO DOCK ============ -->
+  <div class="dock-tip" id="dockTip" role="status" hidden>
+    <img id="dockTipImg" src="icon-180.png" alt="">
+    <div>
+      <div class="dt-title for-safari">Add Lecture Player to your Dock</div>
+      <div class="dt-body for-safari">Click <b>Share</b> above, then <b>Add to Dock</b>. It opens like an app, even without internet.</div>
+      <div class="dt-title for-chromium">Install Lecture Player as an app</div>
+      <div class="dt-body for-chromium">Click the <b>install icon</b> at the right end of the address bar. It opens like an app, even without internet.</div>
+    </div>
+    <button class="dt-x" id="dockTipX" aria-label="Close">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
 
   <!-- ============ SHORTCUTS OVERLAY ============ -->
   <div class="help-overlay" id="helpOverlay" aria-hidden="true">
@@ -1205,7 +1238,7 @@
   function anyLoaded(){return A.src||B.src;}
   function refDuration(){const a=isFinite(A.duration)?A.duration:0,b=isFinite(B.duration)?B.duration:0;return Math.max(a,b)||0;}
   function masterTime(){const av=audible();if(av.src)return av.currentTime;return A.src?A.currentTime:(B.src?B.currentTime:0);}
-  function play(){if(!anyLoaded())return;syncTargets(true);const ps=[];if(A.src)ps.push(A.play());if(B.src)ps.push(B.play());Promise.allSettled(ps);playing=true;setPlayIcon(true);}
+  function play(){if(!anyLoaded())return;syncTargets(true);const ps=[];if(A.src)ps.push(A.play());if(B.src)ps.push(B.play());Promise.allSettled(ps);playing=true;setPlayIcon(true);hideDockTip();}
   function pause(){clearTimeout(clickTimer);A.pause();B.pause();playing=false;setPlayIcon(false);recordProgress();}   // also drops a start still waiting on a click
   function toggle(){playing?pause():play();}
   function setPlayIcon(p){document.getElementById('playIcon').innerHTML=p?'<rect x="6" y="5" width="4" height="14" rx="1" fill="#fff" stroke="none"/><rect x="14" y="5" width="4" height="14" rx="1" fill="#fff" stroke="none"/>':'<polygon points="6 4 20 12 6 20" fill="#fff" stroke="none"/>';}
@@ -1714,6 +1747,38 @@
       case 'n':case 'N':if(nextBtn.classList.contains('show'))playNext();break;   // only while the Next button shows
     }
   });
+
+  /* ---------- opens without internet: the online player asks the browser to keep a copy of itself (sw.js) ---------- */
+  // Only over http(s); a copy saved on your computer opens without internet anyway.
+  // Added to the Dock (Safari) or installed as an app, it also asks that its saved progress be kept for good.
+  if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
+    navigator.serviceWorker.register('sw.js').catch(()=>{});
+    if(matchMedia('(display-mode: standalone)').matches && navigator.storage && navigator.storage.persist)
+      navigator.storage.persisted().then(p=>p||navigator.storage.persist()).catch(()=>{});
+  }
+
+  /* ---------- first visit: a bubble suggests keeping the player as an app ---------- */
+  // Shown once per browser, never again (× or not), and only online, never inside the app itself; starting a video hides it.
+  // Safari can't be asked to add a page, so the bubble only says where to click: Share, then Add to Dock (Safari 17+ on a Mac).
+  // Chrome and Edge fire beforeinstallprompt when the page can be installed, and the bubble points at their address bar's
+  // install icon; it is not answered with an Install button. Firefox can't install pages, so it shows nothing there.
+  const TIP_KEY='lp.dockTip.v1', dockTip=document.getElementById('dockTip');
+  const asApp=matchMedia('(display-mode: standalone)').matches || navigator.standalone===true;
+  const tipUA=navigator.userAgent, safariVer=+(tipUA.match(/Version\/(\d+)[\d.]* Safari/)||[])[1]||0;
+  const macSafari=/Macintosh/.test(tipUA) && !/Chrome|Chromium|CriOS|Edg|OPR|Firefox|FxiOS/.test(tipUA) && safariVer>=17 && navigator.maxTouchPoints<2;
+  let tipSeen=true; try{ tipSeen=localStorage.getItem(TIP_KEY)==='1'; }catch(_){}
+  function showDockTip(chromium){
+    if(tipSeen || asApp || playing) return;
+    tipSeen=true; try{ localStorage.setItem(TIP_KEY,'1'); }catch(_){}
+    dockTip.classList.toggle('chromium',chromium); dockTip.hidden=false;
+  }
+  function hideDockTip(){ dockTip.hidden=true; }
+  document.getElementById('dockTipX').addEventListener('click',hideDockTip);
+  document.getElementById('dockTipImg').addEventListener('error',e=>e.target.remove());   // a copy without the icon file
+  if(/^https?:$/.test(location.protocol) && !tipSeen && !asApp){
+    if(macSafari) showDockTip(false);
+    else window.addEventListener('beforeinstallprompt',()=>showDockTip(true),{once:true});
+  }
 
   setRate(1); setPlayIcon(false);
 })();
