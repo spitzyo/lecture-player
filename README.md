@@ -1,3 +1,5 @@
+<img src="icon-180.png" width="96" alt="Lecture Player icon: two video panels with a red play button">
+
 # Lecture Player
 
 Play two videos **side by side, perfectly in sync**: one timeline, one speed control, one audio track. A single video plays on its own with the same controls. It runs entirely in your browser. Nothing is uploaded and there's nothing to install.
@@ -42,7 +44,7 @@ The left video is **L** and the right one is **R**.
 - **Library sidebar:** stays out of the way while you watch. Move the pointer to the left edge of the window (a small tab shows as you near it), or press `L`, and it slides in over the videos without resizing them. A name like `12345 2026-11-10 Lesson 2` shows as "Lesson 2", with "Tue 10 Nov" and its length under it, and a numbered name like `01 - Unit 8.1: Overview` shows as "8.1 Overview".
 - **Progress and resume:** a ✓ marks what you've watched, a red line shows how far you got, and each group counts its watched entries. Reopening a video continues where you stopped, with a **Start over** button for a few seconds. Reaching the last few minutes or seconds counts as watched.
 - **Stuck sound output:** if the computer's sound output stops responding (often a Bluetooth headphone connecting or disconnecting), the video with the sound can't move, and everything looks frozen. After 3 seconds of that, a note says so, with a **Play muted** button. Fixing the sound output (or restarting the browser) brings the sound back.
-- **Use it as an app:** in Safari on a Mac, choose **Share → Add to Dock** (or **File → Add to Dock**) and it opens from the Dock in its own window, even without internet. Chrome and Edge offer the same through the install icon in the address bar. On your first visit, a small bubble in the top-right corner shows where to click.
+- **Use it as an app:** in Safari on a Mac, choose **Share → Add to Dock** (or **File → Add to Dock**) and it opens from the Dock in its own window, even without internet. On your first visit in Safari, a small bubble in the top-right corner shows where to click.
 - **Long names:** hover a clip or folder name that's cut off to see it in full. The name also slides sideways so you can read it in place.
 
 ## Controls
