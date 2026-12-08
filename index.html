@@ -1640,7 +1640,30 @@
   }
   nextBtn.addEventListener('click',e=>{ e.stopPropagation(); playNext(); });
   setInterval(updateUI,200);
-  setInterval(()=>{if(playing&&!scrubbing)syncTargets(false);},SYNC_MS);
+  setInterval(()=>{if(playing&&!scrubbing&&!document.hidden)syncTargets(false);},SYNC_MS);
+
+  /* ---------- another tab: hide the muted video while away ---------- */
+  // While its tab is hidden, Safari pauses a video that makes no sound, and on the way back restarts it with a new
+  // picture that can stay black for good (Safari 27.2). A video that is display:none while away comes back fine.
+  // So, while playing, each muted video is hidden when the tab is left. On return, the muted one of a pair is
+  // jumped to the time of the one you hear while still hidden, and shown once the jump is done.
+  let awayHidden=[];
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden){   // also any video still hidden from a return whose jump hasn't finished
+      awayHidden=[A,B].filter(v=>v.src && ((playing && v.muted) || v.style.display==='none'));
+      awayHidden.forEach(v=>{ v.style.display='none'; });
+      return;
+    }
+    const back=awayHidden; awayHidden=[];
+    back.forEach(v=>{
+      const show=()=>{ clearTimeout(t); v.removeEventListener('seeked',show);
+                       if(document.hidden) return;   // left again: the next return shows it
+                       v.style.display=''; if(playing && v.paused) v.play().catch(()=>{}); };
+      let t=0;
+      if(bothLoaded() && v===silent()){ v.addEventListener('seeked',show); t=setTimeout(show,1000); v.currentTime=clampTo(v,audible().currentTime); }
+      else show();
+    });
+  });
 
   /* ---------- ⋯ menu: show L / both / R, swap sides, sound from L or R, reload ---------- */
   const more=document.getElementById('more'), moreBtn=document.getElementById('moreBtn');
