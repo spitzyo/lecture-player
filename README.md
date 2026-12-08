@@ -1,4 +1,4 @@
-<img src="icon-180.png" width="96" alt="Lecture Player icon: two video panels with a red play button">
+<img src="assets/icon-180.png" width="96" alt="Lecture Player icon: two video panels with a red play button">
 
 # Lecture Player
 

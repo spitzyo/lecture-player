@@ -1,9 +1,9 @@
 {
   "name": "Lecture Player",
   "short_name": "Lecture Player",
-  "id": "./",
-  "start_url": "./",
-  "scope": "./",
+  "id": "../",
+  "start_url": "../",
+  "scope": "../",
   "display": "standalone",
   "background_color": "#FFFFFF",
   "theme_color": "#FFFFFF",

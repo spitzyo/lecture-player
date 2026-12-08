@@ -5,7 +5,7 @@
    Only the files in FILES pass through here. Videos never do: the page reads them straight from your own folders. */
 const SCOPE=self.registration.scope;
 const CACHE='lp-page:'+SCOPE;                 // one copy for each place the player is served from
-const FILES=['./','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
+const FILES=['./','assets/manifest.webmanifest','assets/icon-180.png','assets/icon-192.png','assets/icon-512.png'];
 const KEEP=new Set(FILES.map(f=>new URL(f,SCOPE).href));
 const WAIT_MS=3000;
 
@@ -14,7 +14,10 @@ self.addEventListener('install',e=>{
     .then(c=>c.addAll(FILES.map(f=>new Request(new URL(f,SCOPE),{cache:'reload'}))))
     .then(()=>self.skipWaiting()));
 });
-self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
+// On taking over, drop anything kept that is no longer in FILES (such as files that moved).
+self.addEventListener('activate',e=>e.waitUntil(caches.open(CACHE)
+  .then(c=>c.keys().then(ks=>Promise.all(ks.filter(r=>!KEEP.has(r.url)).map(r=>c.delete(r)))))
+  .then(()=>self.clients.claim())));
 
 // The address a request is kept under: index.html and any ?query count as the page itself. null: not ours to keep.
 function keyFor(req){
