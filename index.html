@@ -106,9 +106,12 @@
   .row.active:hover{background:#FAE1E2}
   .row.active .m{color:#9B4A4D}
   .row.active .pbar{background:#F3C9CB}
+  /* an entry whose videos are no longer in the folder: grey, "Missing" where the length was */
+  .ent.missing .t,.ent.missing .num{color:var(--muted-2)}
   /* opened over loaded videos, the drawer dims them; a click there closes it */
   .scrim{position:absolute;inset:0;z-index:66;background:rgba(11,11,13,.34);opacity:0;pointer-events:none;transition:opacity .2s}
-  .app:not(.collapsed) #stageA.loaded ~ .scrim,.app.peek #stageA.loaded ~ .scrim{opacity:1;pointer-events:auto}
+  .app:not(.collapsed) #stageA.loaded ~ .scrim,.app.peek #stageA.loaded ~ .scrim,
+  .app.gone:not(.collapsed) .scrim,.app.gone.peek .scrim{opacity:1;pointer-events:auto}
   /* the tab that shows as the pointer nears the left edge: hover or click it to bring the drawer in */
   .drawer-tab{position:absolute;left:0;top:50%;z-index:140;width:26px;height:64px;margin-top:-32px;padding:0;border:none;border-radius:0 10px 10px 0;
     background:rgba(11,11,13,.62);display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);
@@ -365,6 +368,17 @@
   .resume-note button{border:none;background:rgba(255,255,255,.16);color:#fff;font-size:12px;font-weight:600;border-radius:6px;height:22px;padding:0 8px}
   .resume-note button:hover{background:rgba(255,255,255,.28)}
   .app.fs-dock.dock-bottom .resume-note{bottom:calc(var(--barh,160px) + 10px)}
+  /* one video of a pair missing: a note in the same style, above the resume note when both show */
+  #partNote{padding-right:11px}
+  #resumeNote.show ~ #partNote,#soundNote.show ~ #partNote{bottom:44px}
+  .app.fs-dock.dock-bottom #resumeNote.show ~ #partNote,.app.fs-dock.dock-bottom #soundNote.show ~ #partNote{bottom:calc(var(--barh,160px) + 44px)}
+
+  /* every video of the entry missing: a message in place of the black videos */
+  .gone-note{position:absolute;inset:0;z-index:57;display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;
+    padding:24px;background:#0b0b0d;color:#fff;text-align:center}
+  .app.gone .gone-note{display:flex}
+  .gn-title{font-size:16px;font-weight:600}
+  .gn-body{max-width:480px;font-size:13.5px;line-height:1.5;color:rgba(255,255,255,.62);white-space:pre-line}   /* \n starts a new line */
 
   /* ============ ONE VIDEO ============ */
   /* a lecture with a single video: it fills the stage, and the second deck and the two-video controls step aside */
@@ -463,6 +477,9 @@
       <!-- reopening a started video picks up where you left off; this says so, with a way back to the start -->
       <div class="resume-note" id="resumeNote" aria-live="polite"><span id="resumeText"></span><button id="startOverBtn">Start over</button></div>
       <div class="resume-note" id="soundNote" role="alert"><span>The Mac's sound isn't responding, so the video is stuck. Try Control Center → Sound.</span><button id="playMutedBtn">Play muted</button></div>
+      <!-- files deleted or moved after the folder was opened -->
+      <div class="resume-note" id="partNote" role="status"><span>One of the two videos is missing</span></div>
+      <div class="gone-note" id="goneNote" role="alert"><div class="gn-title" id="goneTitle"></div><div class="gn-body" id="goneBody"></div></div>
       <div class="scrim" id="scrim"></div>
       <button class="next-btn" id="nextBtn" aria-label="Next video">
         <svg viewBox="0 0 24 24"><polyline points="4 7 9 12 4 17"/><polyline points="11 7 16 12 11 17"/><line x1="20" y1="6.5" x2="20" y2="17.5"/></svg>
@@ -685,6 +702,16 @@
   const watch=loadJSON(WATCH_KEY), lenCache=loadJSON(LEN_KEY);
   const fileKey=f=>f.name+':'+f.size;
   const entryKey=vids=>vids.map(fileKey).sort().join('|');
+  // The browser lists a folder's files as they were when it was opened, and isn't told when one is deleted, moved
+  // or renamed later. Reading such a file fails, so a file whose first byte can't be read is gone. Remembered for
+  // the files of this opening of the folder only: opening it again gives new files, and nothing is missing.
+  const goneFiles=new WeakSet();
+  function fileGone(f){
+    if(goneFiles.has(f)) return Promise.resolve(true);
+    return f.slice(0,1).arrayBuffer().then(b=>f.size>0 && b.byteLength===0, ()=>true)
+      .then(g=>{ if(g) goneFiles.add(f); return g; });
+  }
+  const rowGone=row=>row._vids.every(f=>goneFiles.has(f));   // every video of the entry is gone
   let lenSaveTimer=0;
   function noteLength(f,d){
     if(!f || !isFinite(d) || d<=0) return;
@@ -853,7 +880,8 @@
   const RESUME_MIN=10;   // seconds in before a video counts as started, and is picked up where you left off
   const ICON_DONE='<svg class="st" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#E9EAEE"/><polyline points="4.8 8.3 7 10.4 11.2 5.9" fill="none" stroke="#6B7280" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
         ICON_NEW='<svg class="st" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.9" fill="none" stroke="#C9CCD2" stroke-width="1.5"/></svg>',
-        ICON_NOW='<svg class="st" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="5" width="2.4" height="8" rx="1" fill="#E5484D"/><rect x="6.8" y="2.5" width="2.4" height="10.5" rx="1" fill="#E5484D"/><rect x="11.1" y="7" width="2.4" height="6" rx="1" fill="#E5484D"/></svg>';
+        ICON_NOW='<svg class="st" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="5" width="2.4" height="8" rx="1" fill="#E5484D"/><rect x="6.8" y="2.5" width="2.4" height="10.5" rx="1" fill="#E5484D"/><rect x="11.1" y="7" width="2.4" height="6" rx="1" fill="#E5484D"/></svg>',
+        ICON_GONE='<svg class="st" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.9" fill="none" stroke="#C9CCD2" stroke-width="1.5" stroke-dasharray="2.2 2.4"/></svg>';
   function iconPart(frac){   // an empty ring with the watched part drawn in
     const a=Math.min(.999,Math.max(.02,frac))*2*Math.PI, x=(8+6.9*Math.sin(a)).toFixed(2), y=(8-6.9*Math.cos(a)).toFixed(2);
     return '<svg class="st" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.9" fill="none" stroke="#C9CCD2" stroke-width="1.5"/><path d="M8 1.1 A6.9 6.9 0 '+(frac>.5?1:0)+' 1 '+x+' '+y+'" fill="none" stroke="#6B7280" stroke-width="1.5" stroke-linecap="round"/></svg>';
@@ -869,17 +897,19 @@
     paintEntry(row);
     return row;
   }
-  // An entry's status, details and progress line, from what's been watched.
+  // An entry's status, details and progress line, from what's been watched. An entry whose videos are all gone
+  // from the folder (rowGone) reads "Missing" instead, until the folder is opened again.
   function paintEntry(row){
-    const w=watch[row._key]||{}, d=lenOf(row._vids[0]), active=row===activeRow;
-    const started=w.t>=RESUME_MIN && isFinite(d) && d>0 && w.t<d;
-    row.classList.toggle('done',!!w.done && !active);
-    const st=active?ICON_NOW : started?iconPart(w.t/d) : w.done?ICON_DONE : ICON_NEW;
+    const w=watch[row._key]||{}, d=lenOf(row._vids[0]), active=row===activeRow, gone=rowGone(row);
+    const started=!gone && w.t>=RESUME_MIN && isFinite(d) && d>0 && w.t<d;
+    row.classList.toggle('done',!!w.done && !active && !gone);
+    row.classList.toggle('missing',gone);
+    const st=gone?ICON_GONE : active?ICON_NOW : started?iconPart(w.t/d) : w.done?ICON_DONE : ICON_NEW;
     const old=row.querySelector('.st'); if(old._html!==st){ const tmp=document.createElement('div'); tmp.innerHTML=st; const n=tmp.firstChild; n._html=st; old.replaceWith(n); }
     const parts=[]; if(row._info.date) parts.push(fmtDate(row._info.date));
-    if(started) parts.push(fmtLeft(d-w.t)); else if(isFinite(d)) parts.push(fmtLen(d));
+    if(gone) parts.push('Missing'); else if(started) parts.push(fmtLeft(d-w.t)); else if(isFinite(d)) parts.push(fmtLen(d));
     const m=row.querySelector('.m'); m.textContent=parts.join(' · ');
-    if(row._subs.length){ const c=document.createElement('span'); c.className='cc'; c.textContent='CC'; m.appendChild(c); }
+    if(row._subs.length && !gone){ const c=document.createElement('span'); c.className='cc'; c.textContent='CC'; m.appendChild(c); }
     let bar=row.querySelector('.pbar');
     if(started){ if(!bar){ bar=document.createElement('div'); bar.className='pbar'; bar.innerHTML='<i></i>'; row.querySelector('.tx').appendChild(bar); } bar.firstChild.style.width=(w.t/d*100).toFixed(1)+'%'; }
     else if(bar) bar.remove();
@@ -997,7 +1027,7 @@
   let currentKey=null, currentRow=null;
   function loadPair(vids,subs,row){        // one video plays alone in the left deck; two play side by side
     recordProgress();                    // how far you got in the one you're leaving
-    hideResume();
+    hideResume(); hidePartNote(); app.classList.remove('gone');
     setActive(row);
     const key=currentKey=entryKey(vids); currentRow=row||null;
     setTitle(row,vids);
@@ -1020,6 +1050,7 @@
       if(currentKey!==key || !(at<refDuration()-RESUME_MIN)) return;
       seekTo(at); showResume(at);
     },{once:true});
+    checkGone();                         // still in the folder? (a quick read; it may have been deleted since the folder was opened)
   }
   function unloadDeck(video,stage,pv){    // empty the second deck, so nothing of the previous pair keeps playing or holding memory
     video.pause(); video.removeAttribute('src'); video.load();
@@ -1047,6 +1078,57 @@
     const url=URL.createObjectURL(file); video.dataset.url=url;
     try{video.preservesPitch=video.webkitPreservesPitch=true;}catch(_){}
     video.src=url; video.load(); stage.classList.add('loaded'); zreset(video); lreset(video);
+  }
+
+  /* ---------- videos no longer in the folder ---------- */
+  // Checked when an entry opens, on play, every GONE_EVERY ms while playing, and whenever a video fails or waits for
+  // data. The timed check is the one that catches a file deleted while it plays: Safari then just stops the picture,
+  // still "playing", with no error and no event. With every video of the entry gone, a message takes the place of
+  // the videos, play stays off, and the row reads "Missing". With one of a pair gone, the other plays alone, as a
+  // one-video entry, with a note the first time (partSeen). Either way the saved place is kept: progress is only
+  // recorded from a video that opened (recordProgress).
+  const goneNote=document.getElementById('goneNote'), partNote=document.getElementById('partNote'), PART_MS=8000, GONE_EVERY=2000;
+  const partSeen=new WeakSet();          // the remaining video of each half-missing pair whose note has shown
+  let partTimer=0;
+  function showPartNote(){ partNote.classList.add('show'); clearTimeout(partTimer); partTimer=setTimeout(hidePartNote,PART_MS); }
+  function hidePartNote(){ clearTimeout(partTimer); partNote.classList.remove('show'); }
+  function checkGone(){
+    const pairNow=currentPair; if(!pairNow) return;
+    Promise.all(pairNow.map(fileGone)).then(gone=>{
+      if(currentPair!==pairNow || !gone.some(Boolean)) return;   // moved on meanwhile, or all there
+      if(gone.every(Boolean)) showGone(); else playOnly(pairNow[gone.indexOf(false)]);
+    });
+  }
+  [A,B].forEach(v=>['error','stalled','waiting'].forEach(ev=>v.addEventListener(ev,()=>{ if(v.getAttribute('src')) checkGone(); })));
+  setInterval(()=>{ if(playing) checkGone(); },GONE_EVERY);
+  function showGone(){
+    const two=currentPair.length>1, row=currentRow && currentRow.isConnected ? currentRow : null;
+    pause();                             // keeps the place reached, if the video had been playing before it went
+    hideResume(); hidePartNote(); hideSoundNote();
+    unloadDeck(A,stageA,pvA); unloadDeck(B,stageB,pvB);
+    document.getElementById('goneTitle').textContent=row ? (two?'This lecture':'This video')+' isn’t in the folder anymore'
+                                                          : (two?'These videos':'This video')+' can’t be found anymore';
+    document.getElementById('goneBody').textContent=row ? 'It was moved, renamed or deleted after the folder was opened.\nTo update the list, choose the folder again with Change.'
+                                                         : (two?'They were':'It was')+' moved, renamed or deleted after '+(two?'they were':'it was')+' opened.';
+    app.classList.add('gone');
+    document.getElementById('durTime').textContent=fmt(0); scrub.value=0; paintScrub(); updateUI();
+    if(row) paintEntry(row);
+  }
+  // One video of a pair is gone: the other plays alone in the left deck, from the same place, as a one-video entry
+  // would. The entry (and its saved place) stays the pair's.
+  function playOnly(f){
+    const td=timeDeck(), at=td && td.readyState>=1 ? masterTime() : 0;   // the place reached, if the video giving the time had opened
+    const fromB=currentPair[1]===f, key=currentKey;
+    currentPair=[f];
+    if(fromB){
+      loadInto(A,stageA,f);
+      if(at>0) A.addEventListener('loadedmetadata',()=>{ if(currentKey===key) seekTo(at); },{once:true});   // first opening: loadPair's resume does it
+    }
+    unloadDeck(B,stageB,pvB);
+    app.classList.add('solo'); requestAnimationFrame(fitTime);
+    audioResolved=true; setAudio('A'); setView(null); syncPreviewSrc();
+    if(playing) A.play().catch(()=>{});
+    if(!partSeen.has(f)){ partSeen.add(f); showPartNote(); }   // once: opening it again later says nothing
   }
 
   /* ---------- reload current pair, preserving state ---------- */
@@ -1228,8 +1310,9 @@
   /* ---------- transport ---------- */
   function anyLoaded(){return A.src||B.src;}
   function refDuration(){const a=isFinite(A.duration)?A.duration:0,b=isFinite(B.duration)?B.duration:0;return Math.max(a,b)||0;}
-  function masterTime(){const av=audible();if(av.src)return av.currentTime;return A.src?A.currentTime:(B.src?B.currentTime:0);}
-  function play(){if(!anyLoaded())return;syncTargets(true);const ps=[];if(A.src)ps.push(A.play());if(B.src)ps.push(B.play());Promise.allSettled(ps);playing=true;setPlayIcon(true);hideDockTip();}
+  function timeDeck(){const av=audible();return av.src?av:(A.src?A:(B.src?B:null));}   // the video whose time is the player's time
+  function masterTime(){const d=timeDeck();return d?d.currentTime:0;}
+  function play(){if(!anyLoaded())return;checkGone();syncTargets(true);const ps=[];if(A.src)ps.push(A.play());if(B.src)ps.push(B.play());Promise.allSettled(ps);playing=true;setPlayIcon(true);hideDockTip();}
   function pause(){clearTimeout(clickTimer);A.pause();B.pause();playing=false;setPlayIcon(false);recordProgress();}   // also drops a start still waiting on a click
   function toggle(){playing?pause():play();}
   function setPlayIcon(p){document.getElementById('playIcon').innerHTML=p?'<rect x="6" y="5" width="4" height="14" rx="1" fill="#fff" stroke="none"/><rect x="14" y="5" width="4" height="14" rx="1" fill="#fff" stroke="none"/>':'<polygon points="6 4 20 12 6 20" fill="#fff" stroke="none"/>';}
@@ -1277,8 +1360,9 @@
   // Near the end (the last 3%, at least the last 20 s) counts as watched, and the next visit starts from the beginning.
   function recordProgress(){
     if(!currentKey) return;
-    const d=refDuration(), t=masterTime();
+    const d=refDuration(), t=masterTime(), td=timeDeck();
     if(!(d>0)) return;                   // the new video hasn't loaded yet: nothing to say about it
+    if(!td || td.readyState<1) return;   // the video giving the time never opened (say, its file is gone): its 0 isn't a place reached
     const w=watch[currentKey]||(watch[currentKey]={});
     if(A.ended||B.ended||d-t<=Math.max(20,d*0.03)){ w.done=true; w.t=0; } else w.t=Math.floor(t);
     w.at=Date.now(); pruneWatch(); saveJSON(WATCH_KEY,watch);
@@ -1642,25 +1726,41 @@
   // "Load videos", there is nothing next and it stays hidden.
   const NEXT_WINDOW=10;
   const nextBtn=document.getElementById('nextBtn'), libTree=document.getElementById('libTree');
+  // Entries whose videos are all gone from the folder are passed over. checkAhead finds them: it reads the entries
+  // below, in turn, until one is there. It runs once as the Next button is about to show, and again on the way to the next.
   function nextEntry(){
     if(!activeRow || !activeRow.isConnected) return null;
     const box=r=>r.closest('.children')||libTree;
     const home=box(activeRow), rows=[...home.querySelectorAll('.row.pair')].filter(r=>box(r)===home);
-    return rows[rows.indexOf(activeRow)+1]||null;
+    for(let i=rows.indexOf(activeRow)+1;i<rows.length;i++) if(!rowGone(rows[i])) return rows[i];
+    return null;
   }
+  async function checkAhead(){
+    const from=activeRow;
+    for(let r=nextEntry(); r && activeRow===from; r=nextEntry()){
+      const gone=await Promise.all(r._vids.map(fileGone));
+      if(!gone.every(Boolean)) return;           // this one is there
+      paintEntry(r);                             // marked missing; nextEntry passes over it now
+    }
+  }
+  let aheadFor=null, nextBusy=false;
   function updateNext(t,d){
     const rate=A.playbackRate||1, near=d>0 && ((d-t)/rate<=NEXT_WINDOW || A.ended || B.ended);
-    const nx=near?nextEntry():null;
+    if(near && aheadFor!==activeRow){ aheadFor=activeRow; checkAhead(); }
+    const nx=near && !nextBusy?nextEntry():null;
     nextBtn.classList.toggle('show',!!nx);
     if(nx){ const tip='Next: '+entryLabel(nx); if(nextBtn.title!==tip) nextBtn.title=tip; }
   }
-  function playNext(){
-    const nx=nextEntry(); if(!nx) return;
+  async function playNext(){
+    if(nextBusy || !nextEntry()) return;
+    const from=activeRow;
+    nextBusy=true; nextBtn.classList.remove('show'); nextBtn.blur();
+    try{ await checkAhead(); } finally{ nextBusy=false; }
+    const nx=activeRow===from && nextEntry(); if(!nx) return;   // (another entry picked meanwhile: leave it)
     nx.click();                                  // same as clicking it in the sidebar: highlight it and load it
     const tr=libTree.getBoundingClientRect(), rr=nx.getBoundingClientRect();
     if(rr.top<tr.top || rr.bottom>tr.bottom) libTree.scrollTop+=rr.top-tr.top-tr.height/3;   // keep it in view for when the sidebar opens
     play();
-    nextBtn.classList.remove('show'); nextBtn.blur();
   }
   nextBtn.addEventListener('click',e=>{ e.stopPropagation(); playNext(); });
   // Played to the very end (not just into the last seconds, when the Next button already shows).
