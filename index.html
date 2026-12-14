@@ -584,7 +584,7 @@
           <h3>Playback</h3>
           <div class="help-row"><kbd>Space</kbd><span class="desc">Play / pause</span></div>
           <div class="help-row"><kbd>←</kbd><kbd>→</kbd><span class="desc">Skip 10 seconds</span></div>
-          <div class="help-row"><kbd>N</kbd><span class="desc">Next video (last 10 s)</span></div>
+          <div class="help-row"><span class="gesture">After the end,</span><kbd>→</kbd><span class="desc">Next video</span></div>
         </section>
         <section class="help-sec">
           <h3>Speed</h3>
@@ -1652,7 +1652,7 @@
     const rate=A.playbackRate||1, near=d>0 && ((d-t)/rate<=NEXT_WINDOW || A.ended || B.ended);
     const nx=near?nextEntry():null;
     nextBtn.classList.toggle('show',!!nx);
-    if(nx){ const tip='Next: '+entryLabel(nx)+' (N)'; if(nextBtn.title!==tip) nextBtn.title=tip; }
+    if(nx){ const tip='Next: '+entryLabel(nx); if(nextBtn.title!==tip) nextBtn.title=tip; }
   }
   function playNext(){
     const nx=nextEntry(); if(!nx) return;
@@ -1663,6 +1663,8 @@
     nextBtn.classList.remove('show'); nextBtn.blur();
   }
   nextBtn.addEventListener('click',e=>{ e.stopPropagation(); playNext(); });
+  // Played to the very end (not just into the last seconds, when the Next button already shows).
+  function hasEnded(){ return !!((A.src&&A.ended)||(B.src&&B.ended)); }
   setInterval(updateUI,200);
   setInterval(()=>{if(playing&&!scrubbing&&!document.hidden)syncTargets(false);},SYNC_MS);
 
@@ -1714,6 +1716,8 @@
   helpOverlay.addEventListener('click',e=>{if(e.target===helpOverlay)closeHelp();});
 
   /* ---------- keyboard ---------- */
+  let arrowNext=false;   // → has just started the next video; cleared when the key comes up
+  document.addEventListener('keyup',e=>{ if(e.key==='ArrowRight') arrowNext=false; });
   document.addEventListener('keydown',e=>{
     if(e.target.classList && e.target.classList.contains('lt-slider')){ if(/^(Arrow|Page|Home|End)/.test(e.key)) return; }   // a brightness slider takes the arrows; other keys stay shortcuts
     else if(['INPUT','TEXTAREA'].includes(e.target.tagName) && e.target!==speed && e.target!==scrub)return;   // a focused speed slider or timeline still lets shortcuts through
@@ -1733,7 +1737,11 @@
     switch(k){
       case ' ':e.preventDefault();toggle();break;
       case 'ArrowLeft':e.preventDefault();seekTo(masterTime()-10);break;
-      case 'ArrowRight':e.preventDefault();seekTo(masterTime()+10);break;
+      case 'ArrowRight':e.preventDefault();                 // skips 10 s; once the video has ended, plays the next one
+        if(e.repeat&&arrowNext)break;                       // the press that started the next one, held: don't skip into it
+        if(hasEnded()&&nextEntry()){ if(!e.repeat){arrowNext=true;playNext();} }   // a held → stops at the end
+        else seekTo(masterTime()+10);
+        break;
       case 'f':case 'F':toggleFs();break;
       case 's':case 'S':if(!isSolo())swapSides();break;     // these need two videos
       case 'a':case 'A':if(!isSolo())toggleAudio();break;
@@ -1742,7 +1750,6 @@
       case 'c':case 'C':toggleCC();break;
       case 'l':case 'L':toggleDrawer();break;
       case 'r':case 'R':reloadPair();break;
-      case 'n':case 'N':if(nextBtn.classList.contains('show'))playNext();break;   // only while the Next button shows
     }
   });
 
